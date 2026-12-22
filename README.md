@@ -1,67 +1,79 @@
-# AMB-1 for the M-VAVE FM-1
+# Vibe Wizard for the M-VAVE FM-1
 
-AMB-1 turns the M-VAVE FM-1 into a generative ambient machine, inspired by Brian Eno's
-*Music for Airports*. It plays itself from the moment it's switched on: breathing voices, soft
-bells on tape loops of unequal length, a gliding bass and quiet Euclidean percussion, all through
-a tape echo, a long tape loop and a plate reverb. You don't perform it, you tend it: pick a piece
-and a scale, take notes out, put them back, and let it grow.
+Vibe Wizard is a fork of [Charles Vestal's AMB-1](https://github.com/charlesvestal/fm1-amb). It uses the
+stock AMB-1 sound engine, but replaces its eight stock pieces and parameter-page interface with a
+natural-language music wizard. It works on the FM-1 and in a browser; no FM-1 is needed to try it.
 
-![AMB-1's screen: the garden](docs/img/screen-garden.png) ![Voices](docs/img/screen-voices.png) ![Frozen](docs/img/screen-frozen.png)
+1. **Choose a vibe:** Slow, Upbeat, Dreamy, Dark, Bright, Minimal, Airy or Driving. Music starts
+   immediately; each choice gives a fresh, lightly randomized starting point.
+2. **Shape your vibe:** choose actions such as *Make it darker/lighter*, *More/less drums*, *More/less
+   bass*, *More/less bells*, *More/less space*, *Make it faster/slower*, *More/less movement*,
+   *More/less pad*, or *More/less swing*. Choices are filtered at their limits and ordered around
+   the current sound.
+3. **Save:** give it a name. Up to 16 named vibes are kept in the device or browser. Reopen them from
+   **Saved vibes**. Saving the same name to the current slot updates it; a new name makes a new slot
+   if there is room. Duplicate names (case-insensitive) are rejected.
 
-- **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-amb/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-amb/install/>
-- **Read the manual**: <https://charlesvestal.github.io/fm1-amb/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
-- **Download the firmware file**: [releases](https://github.com/charlesvestal/fm1-amb/releases)
+## Controls
 
-Installing it is at your own risk, though it's hard to get stuck: the web installer can put
-M-VAVE's own firmware back, and an FM-1 that fails to start twice comes up in a safe mode the
-installer can reach.
+| FM-1 | Action |
+| --- | --- |
+| SELECT / KNOB 1 / OCT− / OCT+ | Browse choices; PRESETS opens Saved vibes and browses it |
+| EDIT / SEL | Choose a vibe, apply an action, or load a saved vibe |
+| Keys 0–7 (F3–C4) | Directly choose/apply the first eight choices; on later pages, the next eight |
+| HOME / ENV | Choose a new vibe / return to shaping the current one |
+| GLO | Saved vibes |
+| SAVE | Open the name editor; press again to confirm. A failed save never replaces the previous slot |
+| Keys 0–25 in the name editor | Type A–Z; the last key (26) is space. SELECT + EDIT types any printable character |
+| REC | In the name editor: delete; otherwise: freeze/thaw the chord |
+| PLAY | Rest/play the current creation; does nothing before choosing a vibe |
+| MASTER | Volume |
 
-## In short
+The browser has equivalent buttons, plus a normal text field for naming. Browser audio starts after
+selecting a vibe (required by browser autoplay rules); the device waits for a vibe too. The browser
+and device have separate libraries. MIDI clock/start/stop and USB MIDI output use the stock engine;
+MIDI notes on channel 1 still edit the scale.
 
-| | |
-|---|---|
-| Keys | The scale: each key adds its note or takes it out |
-| PLAY · REC · EDIT | Grow / rest · freeze · the next chord |
-| HOME · ENV · ARP · LFO · SEQ · FX · GLO | The pages: Garden, Pad, Bells, Bass, Pulse, Space, Setup; KNOB 1–4 set their values, a layer's level on KNOB 1 |
-| SELECT | The previous or next page; with HOME held, the tempo |
-| ALGORITHM · PRESETS | The mode · the piece (eight of them) |
-| OCT− / OCT+ | The bells' octave |
-| SAVE | Saves; held, puts the piece back to its recipe |
+## Parameter mapping
 
-Hold any button for a second and a card says what it does.
+The [AMB-1 manual](https://charlesvestal.github.io/fm1-amb/manual/) is the source for the ranges and
+sound behavior; a local reference is in [docs/MANUAL.md](docs/MANUAL.md). The wizard makes bounded,
+relative changes (not fixed presets):
 
-AMB-1 also tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) what its screen
-shows, over USB: the page and its knobs, a knob's value as it turns, the piece, the chord as it moves,
-and what each button did.
+| Choice | Stock parameters |
+| --- | --- |
+| Darker / lighter | Pad brightness −/+14, bell tone +/−12, hats +/−10; at brightness <28 / >72, switch to Aeolian / Lydian if the scale is still its mode's default |
+| More / less drums | Pulse level ±15 and hits ±12; from silence starts at level 20 / hits 25; below level 8 goes to silence |
+| More / less bass | Bass level ±15 |
+| More / less bells | Bell level ±15 and density ±12; from silence starts at 20/20; below level 8 goes to silence |
+| More / less space | Echo ±15, reverb ±12, size ±10 |
+| Faster / slower | Tempo ±8 BPM, 30–120 |
+| More / less movement | Motion ±15, Evolve ±12, Drift ∓10 |
+| More / less pad | Pad level ±15 |
+| More / less swing | Swing ±20, 0–100 (straight 50% to 75%) |
 
-The [manual](https://charlesvestal.github.io/fm1-amb/manual/) has the rest.
+The vibe seeds start from internal AMB-1 recipes, then set a mode, a characteristic tempo and layer
+balance, and lightly jitter the root, tempo, pad, bells, bass, pulse, brightness, echo, reverb and
+motion. The recipes are internal starting material, not exposed as default pieces. The same seed
+produces the same parameters; successive selections use fresh seeds. Actions never change the
+tempo outside 30–120 or other parameters outside their engine ranges. At a boundary, the unavailable
+direction is hidden; both directions are shown when useful. The first displayed actions favor the
+current sound, with opposite actions also available. The library and names are not a replacement
+for a project backup; browser data is local to that browser.
 
-## Building and testing
+## Build and test
 
-AMB-1 is an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule); clone with
-`--recursive`. The toolchain and prerequisites are in [BUILDING.md](BUILDING.md):
+Clone recursively: `git clone --recursive https://github.com/goldthorp/fm1-wizard.git`.
+See [BUILDING.md](BUILDING.md) for the toolchain and installation instructions. The upstream
+`amb.fwsc` filename and package identity are retained for compatibility with its tools.
 
 ```
-sh tests/run_tests.sh                                  # the instrument, the app in a simulator, the web builds
-./build.sh                                             # app/build/amb.fwsc
-python3 base/tools/fm1_install.py app/build/amb.fwsc   # install it over USB
+sh tests/run_tests.sh
+./build.sh                  # firmware package
+./build.sh --host           # FM-1 simulator
+./build.sh --web            # device emulator
+sh web/app/build.sh         # standalone browser app
 ```
 
-`app/build/host/amb_host SCRIPT OUTDIR` runs the whole app on a computer from a script
-(`tests/scenarios/*.amb`), with audio and screenshots coming out. `./build.sh --web` builds the same code for the
-browser (the emulator); `web/app/build.sh` builds the engine alone into a web app for phone and desktop.
-
-## Credits
-
-The idea comes from Brian Eno's generative music: *Music for Airports*' tape loops of unequal
-length, and the echo chain of *Discreet Music*. The reverb is Jon Dattorro's plate ("Effect Design,
-Part 1", JAES 1997), as in [FoMni-1](https://github.com/charlesvestal/fm1-fomni); the Euclidean
-rhythms are Godfried Toussaint's reading of Bjorklund's algorithm. AMB-1 is built on
-[fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp),
-from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments). The idea of running
-FM-1 firmware in the browser comes from [Groove OS](https://www.groove-os.com/). MPL-2.0 (0.9 and earlier:
-GPL-3.0-only); see [LICENSING.md](LICENSING.md).
-
-M-VAVE and FM-1 are trademarks of their owners. AMB-1 is not affiliated with M-VAVE, Brian Eno or
-Hügelton Instruments.
+The stock sound engine and upstream code remain MPL-2.0; see [LICENSING.md](LICENSING.md).
+M-VAVE and FM-1 are trademarks of their owners. Vibe Wizard is not affiliated with M-VAVE or Brian Eno.

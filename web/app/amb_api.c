@@ -7,6 +7,7 @@
  *   web/app/build.sh  ->  build/app/amb.wasm */
 #include <stdint.h>
 #include "amb.h"
+#include "wizard.h"
 
 #define API __attribute__((used, visibility("default")))
 
@@ -117,3 +118,37 @@ API int app_nmodes(void) { return EN_NMODES; }
 API const char *app_note_name(int n) { return EN_NOTE_NAME[((n % 12) + 12) % 12]; }
 API int app_loop_len(int l) { return EN_LOOP_LEN[l % EN_NLOOP]; }
 API int app_drum_n(int d) { return EN_DRUM_N[d % EN_NDRUM]; }
+
+static wiz_sound_t ws;
+static wiz_slot_t slots[WIZ_SLOTS];
+static int choices[WIZ_CHOICES];
+static char namebuf[WIZ_NAME + 1];
+API int app_nvibes(void) { return W_NVIBES; }
+API int app_nslots(void) { return WIZ_SLOTS; }
+API int app_namelen(void) { return WIZ_NAME; }
+API const char *app_vibe_name(int i) { return wiz_vibe_name(i); }
+API const char *app_action_name(int i) { return wiz_action_name(i); }
+API int app_vibe(int i, int seed) { return wiz_vibe(i, &ws, (uint32_t)seed); }
+API int app_wpar(int p) { return (unsigned)p < P_NPARAMS ? ws.par[p] : 0; }
+API int app_wpool(void) { return ws.pool; }
+API void app_wset(int p, int v) { if ((unsigned)p < P_NPARAMS) ws.par[p] = (int16_t)v; }
+API void app_wpool_set(int v) { ws.pool = (uint16_t)v; }
+API int app_wvalid(void) { return wiz_valid(&ws); }
+API int app_action(int a) { return wiz_action(a, &ws); }
+API int app_available(int a) { return wiz_available(a, &ws); }
+API int app_choices(void) { return wiz_choices(&ws, choices); }
+API int app_choice(int i) { return (unsigned)i < WIZ_CHOICES ? choices[i] : -1; }
+API int app_slot_used(int i) { return (unsigned)i < WIZ_SLOTS && slots[i].used; }
+API const char *app_slot_name(int i) { return (unsigned)i < WIZ_SLOTS && slots[i].used ? slots[i].name : ""; }
+API int app_slot_vibe(int i) { return (unsigned)i < WIZ_SLOTS ? slots[i].vibe : 0; }
+API int app_slot_par(int i, int p) { return (unsigned)i < WIZ_SLOTS && (unsigned)p < P_NPARAMS ? slots[i].sound.par[p] : 0; }
+API int app_slot_pool(int i) { return (unsigned)i < WIZ_SLOTS ? slots[i].sound.pool : 0; }
+API int app_slot_find(const char *name) { return wiz_slot_find(slots, name); }
+API int app_slot_save(int i, const char *name, int vibe) { return wiz_slot_save(slots, i, name, vibe, &ws); }
+API int app_slot_load(int i) { if ((unsigned)i >= WIZ_SLOTS || !slots[i].used) return -1; wiz_slot_load(&slots[i], &ws); return 0; }
+API void app_slot_clear(int i) { if ((unsigned)i < WIZ_SLOTS) { slots[i].used = 0; slots[i].name[0] = 0; } }
+API int app_name_valid(const char *name) { return wiz_name_valid(name); }
+API void app_name_set(int i, int c) { if ((unsigned)i <= WIZ_NAME) namebuf[i] = (char)c; }
+API int app_name_check(void) { return wiz_name_valid(namebuf); }
+API int app_name_find(void) { return wiz_slot_find(slots, namebuf); }
+API int app_name_save(int i, int vibe) { return wiz_slot_save(slots, i, namebuf, vibe, &ws); }

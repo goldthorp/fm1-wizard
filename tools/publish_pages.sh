@@ -10,6 +10,7 @@ V="${1:?usage: tools/publish_pages.sh VERSION}"
 PKG="app/build/amb-$V.fwsc"
 [ -f "$PKG" ] || { echo "no $PKG: run ./build.sh --release $V first"; exit 1; }
 sh build.sh --web --release "$V"
+sh web/app/build.sh
 "${PYTHON:-python3}" tools/make_pages.py "$PKG" "$V" app/build/pages
 REMOTE="$(git remote get-url origin)"
 SHA="$(git rev-parse --short HEAD)"
@@ -17,7 +18,7 @@ cd app/build/pages
 rm -rf .git
 git init -q -b gh-pages
 git add -A
-git commit -q -m "Site for AMB-1 $V (from $SHA)"
+git commit -q -m "Site for Vibe Wizard $V (from $SHA)"
 git push -q -f "$REMOTE" gh-pages
 rm -rf .git
 # ask GitHub Pages to build it now: a push alone has left the first deploy stuck on "building"

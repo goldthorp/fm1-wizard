@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f6eeb5">
-<title>AMB-1 · A generative ambient garden</title>
-<meta name="description" content="AMB-1: a generative ambient garden.">
+<title>Vibe Wizard · FM-1</title>
+<meta name="description" content="Create a vibe, shape it in your own words, and save it.">
 <style>
 /* the colours of Ambient 1: Music for Airports (1978): the map's paper, its greens, its rivers, the ink */
 :root {
@@ -57,6 +57,16 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 #scale button[aria-pressed="true"] { background: var(--green-3); }
 #scale button.root { outline: 2px solid var(--river-2); outline-offset: -3px; }
 #go { font-size: 17px; padding: 4px 18px; background: var(--river); }
+#vibes, #actions, #library { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+#vibes button, #actions button, #library button { padding: 7px 12px; }
+#actions button { background: #fffbe0; }
+#actions button:hover, #library button:hover { background: var(--river); }
+#wizard { margin: 14px 0; }
+#wizard h2 { font-weight: 400; margin: 8px 0; }
+#wizard form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#wizard input { background: #fffbe0; padding: 6px; border: 1px solid var(--ink); }
+#wizard [hidden] { display: none !important; }
+#tracks { display: none; }
 #foot { margin-top: 16px; font-size: 13px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #scale button.root:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -66,44 +76,51 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 <body>
 <div id="page">
 <main>
-<h1>AMB-1</h1>
-<p id="sub">A generative ambient garden</p>
+<h1>Vibe Wizard</h1>
+<p id="sub">Create your own generative music</p>
 <hr>
 
 <div class="bar">
   <span id="keyLine"></span>
 </div>
 <div class="bar">
-  <button id="go">Begin</button>
+  <button id="go" hidden>Begin</button>
   <button id="play" hidden>Rest</button>
-  <button id="freeze" aria-pressed="false">Freeze</button>
-  <button id="next">Next chord</button>
-  <label for="colour">Pad</label> <select id="colour"><option value="0">Rhodes</option><option value="1">Voices</option></select>
-  <span role="group" aria-labelledby="octName">
-    <span id="octName">Bells octave</span> <button id="octDn" aria-label="Bells an octave down">&minus;</button>
-    <span id="octVal">0</span> <button id="octUp" aria-label="Bells an octave up">+</button></span>
+  <button id="freeze" aria-pressed="false" hidden>Freeze</button>
+  <button id="next" hidden>Next chord</button>
+  <button id="home">Choose a vibe</button>
+  <button id="saved">Saved vibes</button>
+  <button id="save" hidden>Save</button>
+  <label for="volume">Volume</label><input id="volume" type="range" min="0" max="4096" step="16" style="width:100px" value="2400">
 </div>
+<section id="wizard" aria-label="Vibe wizard">
+  <h2 id="prompt" tabindex="-1">Choose a vibe</h2>
+  <div id="vibes" role="group" aria-labelledby="prompt"></div>
+  <div id="actions" role="group" aria-labelledby="prompt" hidden></div>
+  <div id="library" role="group" aria-labelledby="prompt" hidden></div>
+  <form id="nameForm" hidden>
+    <label for="name">Name your vibe</label><input id="name" maxlength="16" required autocomplete="off">
+    <button type="submit">Save vibe</button><button type="button" id="cancel">Cancel</button>
+  </form>
+</section>
 
 <div id="wrap">
   <div id="left">
     <div id="stage">
-      <nav id="tracks" aria-label="Pieces"><p class="cap" aria-hidden="true">Pieces</p></nav>
       <div id="display">
         <canvas id="ring" role="img" aria-label="The garden: the scale as a ring of twelve notes, the bell loops around it, the pulse below."></canvas>
         <p id="msg" role="status"></p>
       </div>
     </div>
   </div>
-  <div id="right"></div>
 </div>
 
 <!-- what changes by itself (the chord, the piece, growing or resting), for a screen reader: polite, a few words -->
 <div id="announce" class="sr" aria-live="polite" aria-atomic="true"></div>
 </main>
 <hr>
-<footer id="foot">Click a note on the ring, or its button under Key, to add it to the scale or take it out. Each piece keeps its settings in this browser.
-  <button id="reset">Reset this piece</button> <label><input type="checkbox" id="awake"> Keep screen on</label><br>
-  After Brian Eno, <i>Ambient 1: Music for Airports</i> (1978). The same engine runs on the M-VAVE FM-1.</footer>
+<footer id="foot">Up to 16 named vibes stay in this browser. <label><input type="checkbox" id="awake"> Keep screen on</label><br>
+  The stock AMB-1 sound engine, after Brian Eno, <i>Ambient 1: Music for Airports</i> (1978). The same engine runs on the M-VAVE FM-1.</footer>
 </div>
 
 <script>
@@ -113,7 +130,7 @@ const P = { PAD: 0, BELLS: 1, BASS: 2, PULSE: 3, DENSITY: 4, EVOLVE: 5, DRIFT: 6
             BRIGHT: 12, SWELL: 13, BTONE: 14, MOTION: 15, TUNE: 16, MIDI: 17, TEMPO: 18, ROOT: 19, MODE: 20, BOCT: 21, PADTONE: 22,
             BASSOCT: 23, GLIDE: 24, FIFTH: 25, SWING: 26, HATS: 27 };
 const NLOOP = 4, LOOP_MAX = 29;
-const STORE = "eno-app-1";
+const STORE = "vibe-wizard-1";
 // the layers, as the FM-1's pages: [parameter, its name there]
 const GROUPS = [
   ["Garden", [[P.EVOLVE, "Evolve"], [P.MOTION, "Motion"], [P.DRIFT, "Drift"]]],
@@ -169,33 +186,53 @@ const pname = (p) => cstr(W.app_param_name(p));
 const ptext = (p, v) => cstr(W.app_param_text(p, v));
 const plo = (p) => W.app_param_lo(p), phi = (p) => W.app_param_hi(p);
 const note = (n) => cstr(W.app_note_name(n));
-const pieceName = (i) => cstr(W.app_piece_name(i));
+const pieceName = (i) => i >= 0 && S.slots[i]?.name ? S.slots[i].name : cstr(W.app_vibe_name(S.vibe));
 
 // ------------------------------------------------------------------ what is kept (per piece)
-let S = null;            // { piece, slots: [{par, pool}], tune, gain, awake }
+let S = null, screen = "vibes";
 function recipe(i) {
   return { par: Array.from({ length: W.app_nparams() }, (_, p) => W.app_piece_par(i, p)), pool: W.app_piece_pool(i) };
 }
 function loadStore() {
+  let s = null;
   try {
-    const s = JSON.parse(localStorage.getItem(STORE) || "null");
-    if (s && s.slots && s.slots.length === W.app_npieces() && s.slots.every((x) => x.par.length <= W.app_nparams())) {
-      s.slots.forEach((x, i) => {      // kept before the bass and the pulse had their own settings: those from the recipe
-        const r = recipe(i).par;
-        while (x.par.length < r.length) x.par.push(r[x.par.length]);
-      });
-      return s;
-    }
-  } catch { /* none, or unreadable: the recipes */ }
-  return { piece: 0, slots: Array.from({ length: W.app_npieces() }, (_, i) => recipe(i)), tune: 0, gain: 2400, awake: false };
+    s = JSON.parse(localStorage.getItem(STORE) || "null");
+  } catch { msg("Saved vibes could not be read."); }
+  if (s && Array.isArray(s.slots) && s.slots.length === W.app_nslots() &&
+      s.slots.every((x) => !x || (typeof x.name === "string" && x.name.length > 0 && x.name.length <= W.app_namelen() &&
+        /^[\x20-\x7e]+$/.test(x.name) && x.name.trim() === x.name && Number.isInteger(x.vibe) && x.vibe >= 0 && x.vibe < W.app_nvibes() &&
+        Array.isArray(x.par) && x.par.length === W.app_nparams() && x.par.every((v, p) => Number.isInteger(v) && v >= plo(p) && v <= phi(p)) &&
+        Number.isInteger(x.pool) && (x.pool & 1) && x.pool < 4096 && x.pool.toString(2).replace(/0/g, "").length >= 3))) return s;
+  if (s) msg("Saved vibes could not be read.");
+  return { slots: Array(W.app_nslots()).fill(null), gain: 2400, awake: false };
 }
 let saveT = 0;
 function save() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch { /* this session only */ } }, 300);
+  saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ slots: S.slots, gain: S.gain, awake: S.awake })); } catch { msg("Could not save browser settings."); } }, 300);
 }
-const cur = () => S.slots[S.piece];
+const cur = () => S.current;
 const par = (p) => (p === P.TUNE ? S.tune : cur().par[p]);
+
+function setName(name) {
+  for (let i = 0; i <= W.app_namelen(); i++) W.app_name_set(i, i < name.length ? name.charCodeAt(i) : 0);
+}
+function syncSound(sound = S.current) {
+  for (let p = 0; p < W.app_nparams(); p++) W.app_wset(p, sound.par[p]);
+  W.app_wpool_set(sound.pool);
+}
+function readSound() {
+  return { par: Array.from({ length: W.app_nparams() }, (_, p) => W.app_wpar(p)), pool: W.app_wpool() };
+}
+function syncSlots() {
+  for (let i = 0; i < W.app_nslots(); i++) W.app_slot_clear(i);
+  S.slots.forEach((s, i) => {
+    if (!s) return;
+    syncSound(s); setName(s.name);
+    if (W.app_name_save(i, s.vibe) !== i) msg("A saved vibe could not be restored.");
+  });
+  syncSound();
+}
 
 // ------------------------------------------------------------------ the audio
 let ac = null, node = null, queue = [], ready = false, playing = true, frozen = false;
@@ -208,6 +245,7 @@ function sendAll() {
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 async function begin() {
   const go = $("go");
+  if (go.disabled) return;
   go.disabled = true;
   go.textContent = "Starting...";
   try {
@@ -254,12 +292,13 @@ async function begin() {
     $("play").hidden = false;
     setPlaying(true);
     if (document.activeElement === document.body || document.activeElement === go) $("play").focus();   // Begin is gone: its place
-    heard.piece = `${pieceName(S.piece)}, ${spokenKey()}. Growing`;
+    heard.piece = `${pieceName(S.selected)}, ${spokenKey()}. Growing`;
     hear();
     mediaSession();
     if (S.awake) wake(true);
     if (Math.abs(ac.sampleRate - 44100) > 1) msg(`Audio at ${ac.sampleRate} Hz: the pitch will be off.`);
   } catch (err) {
+    ac = null; ready = false;
     go.disabled = false;
     go.textContent = "Begin";
     msg("No sound: " + (err && err.message || err));
@@ -318,7 +357,7 @@ function setPlaying(on) {
 }
 function mediaSession() {
   if (!navigator.mediaSession || !window.MediaMetadata) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: pieceName(S.piece), artist: "AMB-1" });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: pieceName(S.selected), artist: "Vibe Wizard" });
   try {
     navigator.mediaSession.setActionHandler("play", () => setPlaying(true));
     navigator.mediaSession.setActionHandler("pause", () => setPlaying(false));
@@ -345,9 +384,9 @@ function setPar(p, v) {
   v = Math.max(plo(p), Math.min(phi(p), v | 0));
   if (p === P.TUNE) S.tune = v; else cur().par[p] = v;
   send({ t: "set", p, v });
-  save();
+  syncSound();
 }
-function setPool(pool) { cur().pool = pool; send({ t: "pool", v: pool }); save(); }
+function setPool(pool) { cur().pool = pool; send({ t: "pool", v: pool }); syncSound(); }
 function poolAbs() { const p = cur().pool, r = par(P.ROOT); return ((p << r) | (p >> (12 - r))) & 0xfff; }
 function modeName() {
   const m = par(P.MODE);
@@ -481,7 +520,7 @@ function buildTracks() {
     if (i === S.piece) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   });
 }
-function refresh() {
+function refreshLegacy() {
   buildTracks();
   $("keyLine").textContent = keyLine();
   $("colour").value = par(P.PADTONE);
@@ -490,6 +529,109 @@ function refresh() {
   delete $("reset").dataset.armed;
   build();
   dirty = true;
+}
+
+function element(tag, text, click) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (click) el.onclick = click;
+  return el;
+}
+function show(which) {
+  screen = which;
+  $("vibes").hidden = which !== "vibes";
+  $("actions").hidden = which !== "edit";
+  $("library").hidden = which !== "library";
+  $("nameForm").hidden = which !== "name";
+  $("save").hidden = !S.started;
+  $("freeze").hidden = $("next").hidden = !S.started;
+  $("prompt").textContent = which === "vibes" ? "Choose a vibe" : which === "edit" ? "Shape your vibe" :
+    which === "library" ? "Saved vibes" : "Name your vibe";
+  if (which === "edit") {
+    $("actions").replaceChildren();
+    syncSound();
+    const n = W.app_choices();
+    for (let i = 0; i < n; i++) {
+      const a = W.app_choice(i);
+      $("actions").appendChild(element("button", cstr(W.app_action_name(a)), () => {
+        if (W.app_action(a) !== 0) return msg("That choice is not available now.");
+        S.current = readSound();
+        S.current.par[P.TUNE] = S.tune;
+        sendAll(); dirty = true;
+        tell(cstr(W.app_action_name(a)));
+        msg(cstr(W.app_action_name(a)));
+        show("edit");
+        const same = [...$("actions").children].find((b) => b.textContent === cstr(W.app_action_name(a)));
+        if (same) same.focus(); else $("actions").firstChild?.focus();
+      }));
+    }
+  }
+  if (which === "library") {
+    $("library").replaceChildren();
+    let n = 0;
+    S.slots.forEach((s, i) => {
+      if (!s) return;
+      n++;
+      $("library").appendChild(element("button", s.name, () => loadVibe(i)));
+    });
+    if (!n) $("library").appendChild(element("p", "No saved vibes yet. Choose a vibe to get started."));
+  }
+  if (which === "name") {
+    $("name").value = S.selected >= 0 ? S.slots[S.selected].name : "";
+    $("name").focus();
+  }
+}
+function refresh() {
+  $("vibes").replaceChildren();
+  for (let i = 0; i < W.app_nvibes(); i++)
+    $("vibes").appendChild(element("button", cstr(W.app_vibe_name(i)), () => chooseVibe(i)));
+  $("keyLine").textContent = S.started ? keyLine() : "";
+  show(screen);
+  dirty = true;
+}
+async function chooseVibe(vibe) {
+  const seed = (globalThis.crypto?.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Date.now()) >>> 0;
+  if (W.app_vibe(vibe, seed) !== 0) return msg("That vibe is not available.");
+  S.vibe = vibe; S.selected = -1; S.started = true; S.current = readSound(); S.current.par[P.TUNE] = S.tune;
+  syncSound();
+  if (ready) {
+    sendAll(); send({ t: "seed", v: seed }); send({ t: "regrow" }); send({ t: "freeze", v: 0 });
+    frozen = false; $("freeze").setAttribute("aria-pressed", "false"); setPlaying(true);
+  } else if (!ac) {
+    await begin();
+  }
+  screen = "edit"; refresh();
+  $("prompt").focus();
+  heard.piece = `${pieceName(-1)}, ${spokenKey()}`; hear();
+  mediaSession();
+}
+function loadVibe(i) {
+  const s = S.slots[i];
+  if (!s) return;
+  S.current = { par: [...s.par], pool: s.pool }; S.current.par[P.TUNE] = S.tune;
+  S.vibe = s.vibe; S.selected = i; S.started = true;
+  syncSound(); sendAll(); send({ t: "seed", v: Date.now() & 0xffff }); send({ t: "regrow" });
+  send({ t: "freeze", v: 0 }); frozen = false; $("freeze").setAttribute("aria-pressed", "false");
+  if (ready) setPlaying(true); else if (!ac) begin();
+  screen = "edit"; refresh(); $("prompt").focus();
+  heard.piece = `${s.name}, ${spokenKey()}`; hear(); mediaSession();
+}
+function saveVibe(e) {
+  e.preventDefault();
+  const name = $("name").value;
+  setName(name);
+  if (!W.app_name_check()) return msg("Enter 1–16 printable characters, without leading or trailing spaces.");
+  syncSound();
+  const found = W.app_name_find();
+  if (found >= 0 && found !== S.selected) return msg("That name is already saved. Choose another.");
+  const slot = W.app_name_save(S.selected, S.vibe);
+  if (slot < 0) return msg(slot === -3 ? "All 16 slots are full." : "That vibe could not be saved.");
+  const slots = [...S.slots], old = slots[slot];
+  slots[slot] = { name, vibe: S.vibe, par: [...S.current.par], pool: S.current.pool };
+  try { localStorage.setItem(STORE, JSON.stringify({ slots, gain: S.gain, awake: S.awake })); }
+  catch { if (old) { syncSound(old); setName(old.name); W.app_name_save(slot, old.vibe); } else W.app_slot_clear(slot); syncSound(); return msg("Could not save: browser storage is unavailable."); }
+  S.slots = slots; S.selected = slot;
+  screen = "edit"; refresh(); $("prompt").focus(); msg(`Saved ${name}.`); mediaSession();
 }
 
 // ------------------------------------------------------------------ the ring, in the cover's colours
@@ -585,11 +727,18 @@ cv.addEventListener("click", (e) => {
   await loadWasm();
   S = loadStore();
   if (typeof S.gain !== "number") S.gain = 2400;
+  S.started = false; S.selected = -1; S.vibe = 0; S.tune = 0; S.current = recipe(0);
+  syncSlots();
   refresh();
   size();
   new ResizeObserver(size).observe(cv);
   requestAnimationFrame(tick);
   $("go").onclick = begin;
+  $("home").onclick = () => { screen = "vibes"; refresh(); $("prompt").focus(); };
+  $("saved").onclick = () => { screen = "library"; refresh(); $("prompt").focus(); };
+  $("save").onclick = () => { screen = "name"; show(screen); };
+  $("cancel").onclick = () => { screen = "edit"; show(screen); $("save").focus(); };
+  $("nameForm").onsubmit = saveVibe;
   $("play").onclick = () => setPlaying(!playing);
   $("freeze").onclick = (e) => {
     if (!ready) return;
@@ -602,19 +751,10 @@ cv.addEventListener("click", (e) => {
     send({ t: "next" });
     if (ready) tell(playing ? "Next chord, on the bar" : "Next chord");
   };
-  $("colour").onchange = (e) => { setPar(P.PADTONE, +e.target.value); refresh(); };
-  const oct = (d) => { setPar(P.BOCT, par(P.BOCT) + d); refresh(); msg(`Bells octave ${ptext(P.BOCT, par(P.BOCT))}`); };
-  $("octDn").onclick = () => oct(-1);
-  $("octUp").onclick = () => oct(1);
   $("awake").checked = !!S.awake;
   $("awake").onchange = (e) => { S.awake = e.target.checked; wake(S.awake); save(); };
-  $("reset").onclick = (e) => {
-    const b = e.currentTarget;
-    if (b.dataset.armed) { resetPiece(); return; }
-    b.dataset.armed = "1";
-    b.textContent = "Click again to reset";
-    msg(`Press again to put ${pieceName(S.piece)} back to its recipe.`);
-  };
+  $("volume").value = S.gain;
+  $("volume").oninput = (e) => { S.gain = +e.target.value; send({ t: "gain", v: S.gain }); save(); };
 })();
 </script>
 </body>

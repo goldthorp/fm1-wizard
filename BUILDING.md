@@ -1,6 +1,6 @@
-# Building AMB-1
+# Building Vibe Wizard
 
-AMB-1 is an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule, with
+Vibe Wizard is a fork of AMB-1, an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule, with
 felucca-bsp inside it). Clone with `--recursive`, or after cloning:
 
 ```
@@ -56,9 +56,9 @@ sh tests/run_tests.sh             # AMB-1's
 sh base/tests/run_tests.sh        # fm1-base's own
 ```
 
-AMB-1's: the instrument (`tests/host/amb_test.c`); the update path against `app/build/amb.fwsc`; the browser
-builds in Node; and the whole app in the simulator (`tests/scenarios/*.amb`: the pieces, the scale, Motion, the
-help cards, the screen reader, an AMB-1 0.9 project carried over), with audio and screenshots in
+Vibe Wizard's: the stock instrument (`tests/host/amb_test.c`); the wizard model (`tests/host/wizard_test.c`);
+the update path against `app/build/amb.fwsc`; the browser builds in Node; and the whole app in the simulator
+(`tests/scenarios/*.amb`: vibe selection, naming, saving and loading, MIDI, help and the screen reader), with audio and screenshots in
 `app/build/scenarios/`.
 
 `app/build/host/amb_host SCRIPT OUTDIR` runs one script. The commands are listed at the top of

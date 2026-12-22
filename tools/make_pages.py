@@ -30,15 +30,15 @@ BASE = SRC / "base"
 sys.path.insert(0, str(BASE / "tools"))
 from make_site import MBOOT_VERSION, product_of, read_conf, strip_module  # noqa: E402  (fm1-base's: the package format)
 
-REPO = "https://github.com/charlesvestal/fm1-amb"
+REPO = "https://github.com/goldthorp/fm1-wizard"
 
 LANDING = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AMB-1 · An ambient garden for the FM-1</title>
-<meta name="description" content="A generative ambient machine for the M-VAVE FM-1, inspired by Brian Eno's Music for Airports: breathing voices, bells on tape loops of unequal length, a slow tide.">
+<title>Vibe Wizard · FM-1</title>
+<meta name="description" content="Create a vibe, shape it with natural-language choices, and save it on the M-VAVE FM-1.">
 <meta name="theme-color" content="#fdf9e4">
 <style>
 /* the colours of Ambient 1: Music for Airports (1978), as the manual: the page a shade lighter than the
@@ -75,18 +75,17 @@ code { font-size: .9em; }
 </head>
 <body>
 <main>
-<h1>AMB-1</h1>
-<p class="sub">An ambient garden for the M-VAVE FM-1</p>
-<p class="lede">AMB-1 is a generative ambient machine, inspired by Brian Eno's <i>Music for Airports</i>. Switch
-it on and it starts playing by itself. You don't perform it so much as tend it: pick a piece and a scale, take
-notes out, put them back, and let it grow.</p>
+<h1>Vibe Wizard</h1>
+<p class="sub">Create your own generative music on the M-VAVE FM-1</p>
+<p class="lede">Choose a vibe and the music starts. Shape it with choices like Make it darker, More drums,
+or Less space, then save it with a name. Up to sixteen named vibes fit. The stock AMB-1 sound engine
+powers it all, inspired by Brian Eno's <i>Music for Airports</i>.</p>
 <div class="shots">
-  <img src="img/screen-garden.png" width="240" height="240" alt="AMB-1's screen: the scale as a ring with the chord Dm7, the four bell loops around it, the pulse rings on the right">
-  <img src="img/screen-voices.png" width="240" height="240" alt="AMB-1's screen: the piece Voices, F Aeolian, the chord Fm7">
-  <img src="img/screen-frozen.png" width="240" height="240" alt="AMB-1's screen: frozen, the chord held">
+  <img src="img/screen-wizard.png" width="240" height="240" alt="Vibe Wizard: Shape your vibe, with natural-language choices">
 </div>
-<nav class="ways" aria-label="Get AMB-1">
-  <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span></a>
+<nav class="ways" aria-label="Get Vibe Wizard">
+  <a href="app/"><strong>Try the Vibe Wizard</strong><span>Choose a vibe and shape it with natural-language choices. It runs the same sound engine as the FM-1.</span></a>
+  <a href="emu/"><strong>Try the FM-1 emulator</strong><span>Use the device controls on a virtual FM-1.</span></a>
   <a href="install/"><strong>Install <em class="v">v__VERSION__</em></strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></a>
   <a href="manual/"><strong>Manual</strong><span>Get started in a few minutes, then read about everything else.</span></a>
   <a href="firmware/__PKG__"><strong>Download <em class="v">__PKG__</em></strong><span>For the command-line installer: <code>python3 base/tools/fm1_install.py __PKG__</code></span></a>
@@ -101,12 +100,11 @@ notes out, put them back, and let it grow.</p>
   <li>The <b>pulse</b> is a thump and two hats on Euclidean patterns of 16, 12 and 7 steps.</li>
   <li>The <b>space</b> is a tape echo, a long tape loop and a plate reverb, and it's most of what you hear. Press REC to freeze the chord and let the reverb ring on forever.</li>
 </ul>
-<p>Choose from eight pieces, and each one remembers how you left it. The keys are the scale: press one to take
-its note out or put it back. A slow tide between sparse and full, with rests now and then, keeps it moving for
-hours.</p>
+<p>Start from Slow, Upbeat, Dreamy, Dark, Bright, Minimal, Airy or Driving. Each choice has a little
+randomness. Make it yours with natural-language actions; up to sixteen named vibes can be saved.</p>
 <p class="small">To go back to the official firmware, use "Back to the stock firmware" in the installer, or
 M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>.
-M-VAVE and FM-1 are trademarks of their owners. AMB-1 is not affiliated with M-VAVE or Brian Eno.</p>
+M-VAVE and FM-1 are trademarks of their owners. Vibe Wizard is not affiliated with M-VAVE or Brian Eno.</p>
 </main>
 </body>
 </html>
@@ -144,7 +142,7 @@ def main(pkg, version, out):
     for mark in ("/*LIB*/", "/*META*/", "/*APP*/"):
         if page.count(mark) != 1:
             raise SystemExit(f"base/web/installer.html must contain {mark} once")
-    for key, val in (("NAME", "AMB-1"), ("REPO", REPO), ("REPO_SHORT", re.sub(r"^https?://", "", REPO)),
+    for key, val in (("NAME", "Vibe Wizard"), ("REPO", REPO), ("REPO_SHORT", re.sub(r"^https?://", "", REPO)),
                      ("LICENSE", conf.get("licence", "MPL-2.0")), ("CREDITS", " " + conf.get("credits", ""))):
         page = page.replace("{{" + key + "}}", val)
     # the firmware's own steps around an install (fm1.toml install_app; base/web/installer.html APP): AMB-1 has none
@@ -153,7 +151,7 @@ def main(pkg, version, out):
                                                 .replace("/*APP*/", app_js), encoding="utf-8")
     # the manual (a complete page; its images beside it)
     subprocess.run([sys.executable, str(BASE / "tools" / "manual_html.py"), str(SRC / "docs" / "MANUAL.md"),
-                    str(out / "manual" / "index.html"), "--name", "AMB-1", "--repo", REPO,
+                    str(out / "manual" / "index.html"), "--name", "Vibe Wizard", "--repo", REPO,
                     "--tagline", conf.get("tagline", "")], check=True, capture_output=True)
     shutil.copytree(SRC / "docs" / "img", out / "manual" / "img")
     # the landing page and its screenshots
@@ -164,6 +162,10 @@ def main(pkg, version, out):
     if not (emu / "app.wasm").exists():
         raise SystemExit("no app/build/emu/app.wasm: run ./build.sh --web (needs Emscripten)")
     shutil.copytree(emu, out / "emu")
+    app = SRC / "app" / "build" / "app"
+    if not (app / "amb.wasm").exists():
+        raise SystemExit("no app/build/app/amb.wasm: run sh web/app/build.sh (needs Emscripten)")
+    shutil.copytree(app, out / "app")
     # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
     shutil.copytree(BASE / "web" / "fonts", out / "fonts")   # the emulator's fonts (../fonts/fonts.css, fm1-base 61ab59e)
