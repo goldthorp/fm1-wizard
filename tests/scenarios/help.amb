@@ -12,7 +12,7 @@ expect screen 2
 tap HOME
 turn SELECT 1
 expect selection 1
-tap EDIT
+tap SEL
 wait 200
 expect vibe 1
 expect screen 1

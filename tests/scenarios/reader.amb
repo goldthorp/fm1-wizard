@@ -12,6 +12,18 @@ said Shape your vibe
 tap GLO
 wait 200
 said SAVED VIBES
+tap EDIT
+wait 300
+said Garden page
+tap ENV
+wait 300
+said Pad page
+spin K1 -1
+wait 300
+said Level
+tap SEL
+wait 200
+said Shape your vibe
 tap HOME
 wait 200
 said CHOOSE A VIBE

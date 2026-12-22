@@ -1,8 +1,9 @@
 # Vibe Wizard for the M-VAVE FM-1
 
 Vibe Wizard is a fork of [Charles Vestal's AMB-1](https://github.com/charlesvestal/fm1-amb). It uses the
-stock AMB-1 sound engine, but replaces its eight stock pieces and parameter-page interface with a
-natural-language music wizard. It works on the FM-1 and in a browser; no FM-1 is needed to try it.
+stock AMB-1 sound engine, but replaces its eight stock pieces with a natural-language music wizard.
+The stock parameter pages are still available for manual tweaks. It works on the FM-1 and in a
+browser; no FM-1 is needed to try it.
 
 1. **Choose a vibe:** Slow, Upbeat, Dreamy, Dark, Bright, Minimal, Airy or Driving. Music starts
    immediately; each choice gives a fresh, lightly randomized starting point.
@@ -18,13 +19,14 @@ natural-language music wizard. It works on the FM-1 and in a browser; no FM-1 is
 
 | FM-1 | Action |
 | --- | --- |
-| SELECT / KNOB 1 / OCT− / OCT+ | Browse choices; PRESETS opens Saved vibes and browses it |
-| EDIT / SEL | Choose a vibe, apply an action, or load a saved vibe |
+| SELECT / KNOB 1 / OCT− / OCT+ | Browse wizard choices; PRESETS opens Saved vibes and browses it |
+| SEL | Choose a vibe, apply an action, or load a saved vibe; in parameters, return to the wizard |
+| EDIT | Once a vibe is chosen, open the stock parameter pages; press again to return to the wizard |
 | Keys 0–7 (F3–C4) | Directly choose/apply the first eight choices; on later pages, the next eight |
 | HOME / ENV | Choose a new vibe / return to shaping the current one |
 | GLO | Saved vibes |
 | SAVE | Open the name editor; press again to confirm. A failed save never replaces the previous slot |
-| Keys 0–25 in the name editor | Type A–Z; the last key (26) is space. SELECT + EDIT types any printable character |
+| Keys 0–25 in the name editor | Type A–Z; the last key (26) is space. SELECT + SEL types any printable character |
 | REC | In the name editor: delete; otherwise: freeze/thaw the chord |
 | PLAY | Rest/play the current creation; does nothing before choosing a vibe |
 | MASTER | Volume |
@@ -33,6 +35,13 @@ The browser has equivalent buttons, plus a normal text field for naming. Browser
 selecting a vibe (required by browser autoplay rules); the device waits for a vibe too. The browser
 and device have separate libraries. MIDI clock/start/stop and USB MIDI output use the stock engine;
 MIDI notes on channel 1 still edit the scale.
+
+In the parameter editor, the stock AMB-1 page buttons are active: **HOME** Garden, **ENV** Pad,
+**ARP** Bells, **LFO** Bass, **SEQ** Pulse, **FX** Space and **GLO** Setup. Turn **SELECT** to
+step through these pages; **KNOB 1–4** adjust their four values. Hold **HOME** and turn **SELECT**
+to change tempo from any page. **ALGORITHM** changes the mode, **OCT− / OCT+** change bell octave,
+and the keys toggle notes in the scale. **EDIT** or **SEL** returns to the wizard; **GLO** opens
+Saved vibes again once back in the wizard. **SAVE** still opens the name editor from either screen.
 
 ## Parameter mapping
 

@@ -26,7 +26,7 @@ expect playing 0
 expect slots 1
 tap GLO
 expect screen 2
-tap EDIT
+tap SEL
 wait 200
 expect screen 1
 expect playing 1

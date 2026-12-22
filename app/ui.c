@@ -1,17 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* AMB-1 UI: the panel and the screen. Part of the unity build (after gfx.c and project.c); the host
- * simulator includes it too.
- *
- *   keys           the scale: each key adds or removes its note from the pool (the root stays)
- *   PLAY           the garden grows / rests        ARP   the next chord, now
- *   REC            FREEZE: the chord holds, the reverb rings on    OCT- / OCT+   the bells' octave
- *   ENV            the pad's colour: Rhodes / Voices (lit: Voices), kept with the piece
- *   SELECT tempo   ALGORITHM mode (loads a pool)   PRESETS the piece (Root is on the Setup page)
- *   HOME SEQ FX SEL GLO   the pages: LAYERS, MOTION, SPACE, TONE, SETUP (EDIT steps through them)
- *   KNOB 1-4       the page's four values
- *   SAVE           saves (it also saves by itself a few seconds after a change, while resting);
- *                  held 1.5 s: the piece back to its recipe */
+/* Vibe Wizard UI: natural-language choices, stock AMB-1 parameter pages and named saves. */
 #include "fastmath.h"
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
@@ -61,7 +50,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
 
 static struct {
     uint8_t view;
-    uint8_t screen, selection, started, name_len, name_pos;
+    uint8_t screen, selection, started, name_len, name_pos, name_active;
     char name[WIZ_NAME + 1];
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
@@ -80,7 +69,7 @@ static struct {
     uint32_t sig[3];                   /* what each band shows: redrawn when it changes */
 } ui;
 
-enum { W_SCREEN_VIBES, W_SCREEN_EDIT, W_SCREEN_LIBRARY, W_SCREEN_NAME };
+enum { W_SCREEN_VIBES, W_SCREEN_EDIT, W_SCREEN_LIBRARY, W_SCREEN_NAME, W_SCREEN_PARAMS };
 static void wizard_screen(int screen);
 static int wizard_count(void);
 static const char *wizard_item(int i);
@@ -310,19 +299,44 @@ static void set_view(int v)
     ui.touched = -1;
 }
 
+static void wizard_params(void)
+{
+    if (!ui.started) { warn("CHOOSE A VIBE", "FIRST"); return; }
+    if (ui.screen == W_SCREEN_PARAMS) {
+        wizard_screen(W_SCREEN_EDIT);
+    } else {
+        ui.screen = W_SCREEN_PARAMS;
+        ui.help = 0;
+        ui.touched = -1;
+    }
+}
+
 static void button(int b)
 {
     int v;
+    if (b == B_EDIT) { wizard_params(); return; }
+    if (b == B_SEL) {
+        if (ui.screen == W_SCREEN_PARAMS) wizard_screen(W_SCREEN_EDIT);
+        else if (ui.screen == W_SCREEN_NAME) wizard_name(1);
+        else wizard_apply();
+        return;
+    }
+    if (ui.screen == W_SCREEN_PARAMS) {
+        for (v = 0; v < NVIEWS; v++)
+            if (VIEW_BTN[v] == b) { set_view(v); return; }
+        if (b == B_OCTDN || b == B_OCTUP) {
+            char t[8];
+            knob_set(P_BOCT, proj.sound.par[P_BOCT] + (b == B_OCTUP ? 1 : -1));
+            en_param_text(P_BOCT, proj.sound.par[P_BOCT], t);
+            say("BELL OCTAVE", t);
+            return;
+        }
+    }
     if (b == B_HOME) { wizard_screen(W_SCREEN_VIBES); return; }
     if (b == B_GLO) { wizard_screen(W_SCREEN_LIBRARY); return; }
     if (b == B_ENV && ui.started) { wizard_screen(W_SCREEN_EDIT); return; }
     if (b == B_OCTDN || b == B_OCTUP) {
         wizard_select((int)ui.selection + (b == B_OCTDN ? -1 : 1)); return;
-    }
-    if (b == B_EDIT || b == B_SEL) {
-        if (ui.screen == W_SCREEN_NAME) wizard_name(1);
-        else wizard_apply();
-        return;
     }
     if (b == B_SAVE) {
         if (ui.screen == W_SCREEN_NAME) {
@@ -332,6 +346,7 @@ static void button(int b)
             if (rc == -1) { warn("ENTER A NAME", "1-16 CHARACTERS"); return; }
             if (rc) { warn("NOT SAVED", "FLASH ERROR"); return; }
             ui.dirty = 0;
+            ui.name_active = 0;
             wizard_screen(W_SCREEN_EDIT);
             say("SAVED", ui.name);
         } else if (ui.started) {
@@ -354,15 +369,7 @@ static void button(int b)
         en_freeze(!en_frozen);
         return;
     }
-    for (v = 0; v < NVIEWS; v++)                 /* a page's button: its page */
-        if (VIEW_BTN[v] == b) {
-            return;
-        }
     switch (b) {
-    case B_EDIT:
-        en_next();
-        say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
-        break;
     case B_PLAY:
         sp_tp.playing = !en_playing;
         sp_tp.play_t = plat_ms();
@@ -379,22 +386,6 @@ static void button(int b)
         say("FREEZE", en_frozen ? "OFF" : "ON");
         en_freeze(!en_frozen);                   /* the engine takes it at its next block */
         break;
-    case B_OCTDN: case B_OCTUP:
-        knob_set(P_BOCT, proj.sound.par[P_BOCT] + (b == B_OCTUP ? 1 : -1));
-        {
-            char t[8];
-            en_param_text(P_BOCT, proj.sound.par[P_BOCT], t);
-            say("BELL OCTAVE", t);
-        }
-        break;
-    case B_SAVE:
-        if (project_save() == 0) {
-            ui.dirty = 0;
-            say("SAVED", 0);
-        } else {
-            warn("NOT SAVED", "FLASH ERROR");
-        }
-        break;
     default: break;
     }
 }
@@ -403,6 +394,7 @@ static int wizard_count(void)
 {
     int i, n = 0;
     if (ui.screen == W_SCREEN_VIBES) return W_NVIBES;
+    if (ui.screen == W_SCREEN_PARAMS) return 0;
     if (ui.screen == W_SCREEN_EDIT) {
         int a[WIZ_CHOICES];
         return wiz_choices(&proj.sound, a);
@@ -445,7 +437,8 @@ static void wizard_screen(int screen)
     ui.screen = (uint8_t)screen;
     ui.selection = 0;
     ui.help = 0;
-    if (screen == W_SCREEN_NAME) {
+    if (screen == W_SCREEN_VIBES) ui.name_active = 0;
+    if (screen == W_SCREEN_NAME && !ui.name_active) {
         ui.name_len = 0;
         ui.name[0] = 0;
         if (proj.piece >= 0) {
@@ -454,7 +447,9 @@ static void wizard_screen(int screen)
             ui.name_len = (uint8_t)i;
         }
         ui.name_pos = 0;
+        ui.name_active = 1;
     }
+    if (screen == W_SCREEN_NAME) ui.selection = 0;
     if (screen == W_SCREEN_VIBES) say("CHOOSE A VIBE", 0);
     if (screen == W_SCREEN_LIBRARY) say("SAVED VIBES", 0);
     if (screen == W_SCREEN_NAME) say("NAME YOUR VIBE", 0);
@@ -507,6 +502,7 @@ static void wizard_apply(void)
         sp_tp.play_t = plat_ms();
         ui.started = 1;
         ui.dirty = 1;
+        ui.name_active = 0;
         wizard_screen(W_SCREEN_EDIT);
         say(wiz_vibe_name(proj.vibe), "GROWING");
     } else if (ui.screen == W_SCREEN_EDIT) {
@@ -525,6 +521,7 @@ static void wizard_apply(void)
         s = wizard_slot(ui.selection);
         if (s < 0) { warn("NO SAVED VIBES", "CHOOSE A VIBE"); return; }
         set_piece(s);
+        ui.name_active = 0;
         en_freeze(0);
         en_play(1);
         sp_tp.playing = 1;
@@ -549,9 +546,7 @@ static void midi_in(void)
     }
 }
 
-/* HELP CARDS (X0X's): hold one button alone for HELP_HOLD and a card says what it does. A key, a
- * turn or another button puts it away; letting go after its card does nothing else. PLAY acts on
- * its press, and SEL has no job here: neither has a card. */
+/* HELP CARDS: hold one button alone for HELP_HOLD; a key, turn or another button puts it away. */
 #define HELP_HOLD 900u
 #define RESET_HOLD 1500u
 static void help_tick(uint32_t btn, uint32_t keys)
@@ -567,7 +562,7 @@ static void help_tick(uint32_t btn, uint32_t keys)
     if (!btn || (btn & (btn - 1u)) || keys)
         return;
     for (i = 0; i < NB; i++)
-        if (btn == 1u << i && i != B_PLAY && i != B_SEL && !(ui.btn_used & btn) && now - ui.down_t[i] >= HELP_HOLD &&
+        if (btn == 1u << i && i != B_PLAY && !(ui.btn_used & btn) && now - ui.down_t[i] >= HELP_HOLD &&
             (int32_t)(ui.turn_t - ui.down_t[i]) <= 0) {
             ui.help = (uint8_t)(i + 1);
             ui.btn_used |= btn;                  /* its release now does nothing */
@@ -599,6 +594,7 @@ static void input(void)
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
         if ((ch & keys) >> i & 1u && ui.screen == W_SCREEN_NAME) wizard_key(i);
+        else if ((ch & keys) >> i & 1u && ui.screen == W_SCREEN_PARAMS) toggle_note((int)((5u + i) % 12u));
         else if ((ch & keys) >> i & 1u && i < 8) {
             int index = (int)(ui.selection / 8) * 8 + i;
             if (index < wizard_count()) {
@@ -610,11 +606,28 @@ static void input(void)
         ui.act_t = plat_ms();
     midi_in();
     if ((e = plat_enc(EN_SELECT)) != 0) {
-        wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
+        if (ui.screen == W_SCREEN_PARAMS) {
+            if (btn >> B_HOME & 1u) {
+                turn(EN_SELECT, P_TEMPO, e);
+                ui.btn_used |= 1u << B_HOME;
+                if (ui.view == V_GARDEN) {
+                    ui.touched = 0;
+                    ui.touch_until = plat_ms() + 1200u;
+                } else {
+                    char t[8];
+                    itoa_u((uint32_t)proj.sound.par[P_TEMPO], t);
+                    say("TEMPO", t);
+                }
+            } else {
+                int v = (int)ui.view + (e > 0 ? 1 : -1);
+                if (v >= 0 && v < NVIEWS) set_view(v);
+            }
+        } else wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {
-        wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
+        if (ui.screen == W_SCREEN_PARAMS) set_mode(proj.sound.par[P_MODE] + (e > 0 ? 1 : -1));
+        else wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
@@ -624,7 +637,11 @@ static void input(void)
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
-            if (i == 0) wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
+            if (ui.screen == W_SCREEN_PARAMS) {
+                turn(EN_K1 + (int)i, VIEW_KNOB[ui.view][i], e);
+                ui.touched = (int8_t)i;
+                ui.touch_until = plat_ms() + 1200u;
+            } else if (i == 0) wizard_select((int)ui.selection + (e > 0 ? 1 : -1));
             ui.act_t = ui.turn_t = plat_ms();
         }
     help_tick(btn, keys);
@@ -1022,13 +1039,18 @@ static int help_lines(int b, const char *l[HELP_LINES])
     int n = 0;
 #define L(t) (l[n++] = (t))
     switch (b) {
-    case B_HOME: L("CHOOSE A VIBE"); L("SELECT TO BROWSE, EDIT TO CHOOSE"); break;
-    case B_ENV: L("SHAPE YOUR VIBE"); L("SELECT TO BROWSE, EDIT TO APPLY"); break;
-    case B_GLO: L("SAVED VIBES"); L("SELECT TO BROWSE, EDIT TO LOAD"); break;
-    case B_EDIT: L("CHOOSE OR APPLY"); L("IN NAME: ADD A LETTER"); break;
+    case B_HOME: L(ui.screen == W_SCREEN_PARAMS ? "GARDEN: TEMPO, EVOLVE" : "CHOOSE A VIBE"); L(ui.screen == W_SCREEN_PARAMS ? "MOTION, DRIFT; + SELECT TEMPO" : "SELECT TO BROWSE, SEL TO CHOOSE"); break;
+    case B_ENV: L(ui.screen == W_SCREEN_PARAMS ? "PAD: LEVEL, SWELL" : "SHAPE YOUR VIBE"); L(ui.screen == W_SCREEN_PARAMS ? "BRIGHT, COLOUR" : "SELECT TO BROWSE, SEL TO APPLY"); break;
+    case B_GLO: L(ui.screen == W_SCREEN_PARAMS ? "SETUP: ROOT, TUNE" : "SAVED VIBES"); L(ui.screen == W_SCREEN_PARAMS ? "MIDI OUT, LIGHTS" : "SELECT TO BROWSE, SEL TO LOAD"); break;
+    case B_ARP: L("BELLS: LEVEL, DENSITY"); L("TONE, OCTAVE"); break;
+    case B_LFO: L("BASS: LEVEL, OCTAVE"); L("GLIDE, FIFTH"); break;
+    case B_SEQ: L("PULSE: LEVEL, HITS"); L("SWING, HATS"); break;
+    case B_FX: L("SPACE: ECHO, ECHO TIME"); L("REVERB, SIZE"); break;
+    case B_SEL: L("CHOOSE OR APPLY"); L("IN NAME: ADD A LETTER"); L("IN PARAMS: BACK TO VIBE"); break;
+    case B_EDIT: L("EDIT THE PARAMETERS"); L("AGAIN: BACK TO YOUR VIBE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L("AGAIN: THAW"); L("IN NAME: DELETE A LETTER"); break;
-    case B_OCTDN: L("PREVIOUS CHOICE"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
-    case B_OCTUP: L("NEXT CHOICE"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
+    case B_OCTDN: L(ui.screen == W_SCREEN_PARAMS ? "BELLS AN OCTAVE DOWN" : "PREVIOUS CHOICE"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
+    case B_OCTUP: L(ui.screen == W_SCREEN_PARAMS ? "BELLS AN OCTAVE UP" : "NEXT CHOICE"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
     case B_SAVE: L("SAVE AND NAME YOUR VIBE"); L("UP TO 16 SAVED VIBES"); L("IN NAME: PRESS TO CONFIRM"); break;
     default: break;
     }
@@ -1052,7 +1074,7 @@ static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.sound.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | ((uint32_t)proj.piece & 0xffu) << 24 |
                                         (uint32_t)en_playing << 17 | (uint32_t)proj.sound.par[P_MODE] << 20), i;
-    if (!ui.help) {
+    if (ui.screen != W_SCREEN_PARAMS && !ui.help) {
         int j, n, start, count = wizard_count();
         static const char *const titles[] = {"CHOOSE A VIBE", "SHAPE YOUR VIBE", "SAVED VIBES", "NAME YOUR VIBE"};
         h = hash(hash(hash(h, ui.screen | (uint32_t)ui.selection << 8 | (uint32_t)ui.name_len << 16), ui.dirty), (uint32_t)count);
@@ -1137,7 +1159,7 @@ static void draw_main(void)
  * square root and an arctangent per pixel). */
 static void draw_knobs(void)
 {
-    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8), i;
+    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8 | (uint32_t)ui.screen << 16), i;
     int now_touch = plat_ms() < ui.touch_until;
     if (ui.screen == W_SCREEN_VIBES || ui.screen == W_SCREEN_EDIT || ui.screen == W_SCREEN_LIBRARY || ui.screen == W_SCREEN_NAME) {
         char t[24] = "VIBE WIZARD";
@@ -1148,18 +1170,18 @@ static void draw_knobs(void)
         cv_begin(240, KNB_H, K_BG);
         cv_rect(8, 3, 224, 1, K_LINE);
         if (ui.screen == W_SCREEN_VIBES) {
-            text_c(120, 14, &FONT_S, "SELECT: browse   EDIT: choose", K_TEXT);
+            text_c(120, 14, &FONT_S, "SELECT: browse   SEL: choose", K_TEXT);
             text_c(120, 34, &FONT_S, "GLO: saved vibes", K_DIM);
         } else if (ui.screen == W_SCREEN_EDIT) {
             if (ui.started) { chord_now(t); }
             text_c(120, 12, &FONT_B, t, K_ACC);
-            text_c(120, 34, &FONT_S, "EDIT: apply   SAVE: name it", K_TEXT);
-            text_c(120, 51, &FONT_XS, "HOME: vibes  GLO: saved  PLAY: rest", K_DIM);
+            text_c(120, 34, &FONT_S, "SEL: apply   SAVE: name it", K_TEXT);
+            text_c(120, 51, &FONT_XS, "EDIT: params  HOME: vibes  GLO: saved", K_DIM);
         } else if (ui.screen == W_SCREEN_LIBRARY) {
-            text_c(120, 14, &FONT_S, "SELECT: browse   EDIT: load", K_TEXT);
+            text_c(120, 14, &FONT_S, "SELECT: browse   SEL: load", K_TEXT);
             text_c(120, 34, &FONT_S, "HOME: choose a new vibe", K_DIM);
         } else {
-            text_c(120, 14, &FONT_S, "KEYS A-Z / SELECT + EDIT", K_TEXT);
+            text_c(120, 14, &FONT_S, "KEYS A-Z / SELECT + SEL", K_TEXT);
             text_c(120, 34, &FONT_S, "REC: delete   SAVE: confirm", K_DIM);
         }
         cv_blit(0, KNB_Y);
@@ -1217,6 +1239,7 @@ static void leds(void)
     b |= 1u << B_HOME | 1u << B_GLO;
     if (ui.started) b |= 1u << B_EDIT | 1u << B_SAVE;
     if (ui.screen == W_SCREEN_NAME) b |= 1u << B_REC;
+    if (ui.screen == W_SCREEN_PARAMS) b = 1u << VIEW_BTN[ui.view] | 1u << B_EDIT | 1u << B_SAVE;
     if (en_playing)
         b |= 1u << B_PLAY;
     if (en_frozen)
@@ -1244,7 +1267,7 @@ static void autosave(void)
  * the whole screen in two: the page, its knobs and the header, then the garden (the chord, the scale).
  * Nothing is built while no reader listens. */
 static struct {
-    uint8_t view, help, ext, started;
+    uint8_t view, help, ext, started, screen;
     int16_t val[4];
     uint32_t chord;                            /* the chord's name, hashed */
 } sp;
@@ -1346,7 +1369,7 @@ static void sp_page(int all)
         sp_cat(names[ui.screen]);
         if (ui.screen == W_SCREEN_NAME) {
             if (ui.name_len) { sp_cat(": "); sp_cat(ui.name); }
-            sp_cat(". SELECT letter, EDIT add, REC delete, SAVE confirm");
+            sp_cat(". SELECT letter, SEL add, REC delete, SAVE confirm");
         } else if (wizard_count()) {
             sp_cat(": ");
             if (ui.screen == W_SCREEN_VIBES) {
@@ -1360,7 +1383,7 @@ static void sp_page(int all)
                 sp_int((uint32_t)wizard_count());
                 sp_cat(" choices");
             }
-            sp_cat(". SELECT browse, EDIT choose");
+            sp_cat(". SELECT browse, SEL choose");
         } else sp_cat(": none. HOME choose a vibe");
         if (all && batt_words(batt())) { sp_cat(". "); sp_cat(batt_words(batt())); }
         return;
@@ -1489,6 +1512,7 @@ static void sp_snap(void)
     for (i = 0; i < 4; i++)
         sp.val[i] = (int16_t)knob_get(VIEW_KNOB[ui.view][i]);
     sp.view = ui.view;
+    sp.screen = ui.screen;
     sp.help = ui.help;
     sp.ext = en_ext;
     sp.chord = sp_chord_sig();
@@ -1546,13 +1570,13 @@ static void speak(void)
             return;
         }
     }
-    if (ui.view != sp.view) {                         /* a new page: said when it settles */
+    if (ui.screen != sp.screen || (ui.screen == W_SCREEN_PARAMS && ui.view != sp.view)) {
         sp_snap();
         sp_page(0);
         ann_later(sp_buf, ANN_NOW, 200u, now);
         return;
     }
-    for (i = 0; i < 4; i++) {                         /* a knob turning */
+    for (i = 0; ui.screen == W_SCREEN_PARAMS && i < 4; i++) {  /* a knob turning */
         int v = knob_get(VIEW_KNOB[ui.view][i]);
         if (v != sp.val[i]) {
             sp.val[i] = (int16_t)v;
@@ -1587,7 +1611,7 @@ static void speak_dump(void)
     static const char *const WARN[][2] = {{"THE ROOT STAYS", "(SETUP)"}, {"3 NOTES", "AT LEAST"},
                                           {"NOT SAVED", "FLASH ERROR"}};
     project_t keep = proj;
-    uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;
+    uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing, keep_screen = ui.screen;
     uint8_t keep_ext = en_ext, keep_frozen = en_frozen, keep_rest = en_pulse_rest;
     int v, i, x, lo, hi;
     char t[48];
@@ -1609,7 +1633,7 @@ static void speak_dump(void)
                 sp_print("KNOB", sp_buf);
             }
             proj = keep;
-            ui.screen = W_SCREEN_VIBES;
+            ui.screen = keep_screen;
         }
     }
     for (x = 0; x < 8; x++) {                         /* WHERE: growing, resting, unsaved, a clock, frozen, custom */

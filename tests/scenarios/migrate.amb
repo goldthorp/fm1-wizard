@@ -4,7 +4,7 @@ expect slots 0
 expect piece -1
 tap GLO
 expect screen 2
-tap EDIT
+tap SEL
 expect screen 2
 tap HOME
 tapkey 2
